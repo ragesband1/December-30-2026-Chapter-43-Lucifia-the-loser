@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LUCIFIA: The Game of Karma</title>
+  <!-- Tailwind CSS for modern responsive HUD -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Inter & Cinzel for epic Olympic-Esports typography -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #070b14; color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-epic { font-family: 'Cinzel', serif; }
+    #game-canvas {
+      display: block; width: 100%; height: 100%;
+      position: fixed; top: 0; left: 0; z-index: 1;
+    }
+    .glass-panel {
+      background: rgba(10, 16, 30, 0.80);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .glass-cyan {
+      background: rgba(6, 18, 32, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    }
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 50%, #d97706 100%);
+      color: #0b1120;
+      box-shadow: 0 4px 20px rgba(245, 158, 11, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-gold:hover { transform: translateY(-1px) scale(1.02); box-shadow: 0 6px 26px rgba(251, 191, 36, 0.65); }
+    .btn-gold:active { transform: translateY(1px) scale(0.98); }
+    .dmg-float {
+      position: fixed; pointer-events: none; z-index: 40;
+      font-weight: 900; text-shadow: 0 2px 8px rgba(0,0,0,0.9);
+      animation: floatUp 0.95s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -62px) scale(0.85); }
+    }
+    /* Custom scrollbar for Codex & Inspector */
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); border-radius: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(251, 191, 36, 0.45); border-radius: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(251, 191, 36, 0.75); }
+    .story-text { user-select: text; -webkit-user-select: text; }
+  </style>
+</head>
+<body>
+  <!-- Live 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Floating Damage / Status Numbers Layer -->
+  <div id="fx-layer" class="fixed inset-0 pointer-events-none z-40"></div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden px-5 py-2.5 rounded-full glass-panel text-amber-300 font-semibold text-sm tracking-wide shadow-2xl border border-amber-400/50"></div>
+
+  <!-- ==================== TITLE SCREEN OVERLAY ==================== -->
+  <div id="title-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-between p-5 sm:p-8 bg-gradient-to-t from-[#050811]/95 via-[#070b14]/55 to-[#070b14]/80">
+    <div class="w-full max-w-5xl flex items-center justify-between">
+      <div class="px-3 py-1 rounded-full glass-cyan text-xs font-semibold tracking-widest uppercase text-cyan-300">
+        3D Action-RPG • Olympic & Cyber-Esports Arena
+      </div>
+      <div class="flex gap-2">
+        <button id="title-story-btn" class="px-3 py-1.5 rounded-lg glass-panel text-xs sm:text-sm font-semibold text-amber-200 hover:bg-amber-500/20 transition">
+          Story Codex
+        </button>
+        <button id="title-rig-btn" class="px-3 py-1.5 rounded-lg glass-cyan text-xs sm:text-sm font-semibold text-cyan-200 hover:bg-cyan-500/20 transition">
+          Rig Inspector
+        </button>
+      </div>
+    </div>
+
+    <div class="text-center my-auto max-w-3xl">
+      <p class="text-amber-400/90 text-xs sm:text-sm font-bold tracking-[0.35em] uppercase mb-2">April 3 2017 • Chapter 43</p>
+      <h1 class="font-epic text-4xl sm:text-6xl md:text-7xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-cyan-300 drop-shadow-[0_4px_24px_rgba(251,191,36,0.45)]">
+        LUCIFIA
+      </h1>
+      <p class="font-epic text-lg sm:text-2xl text-slate-200 tracking-[0.2em] mt-1 mb-6">THE GAME OF KARMA</p>
+
+      <!-- Class Selector -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl mx-auto mb-7">
+        <button data-class="striker" class="class-card p-3.5 rounded-xl glass-panel border-2 border-amber-400 text-left transition hover:scale-[1.02]">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-amber-300 text-sm">Olympic Striker</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">SPEED/ATK</span>
+          </div>
+          <p class="text-xs text-slate-300">Swift stride, high strike damage, rapid combo flow.</p>
+        </button>
+        <button data-class="tactician" class="class-card p-3.5 rounded-xl glass-panel border-2 border-transparent hover:border-cyan-400/60 text-left transition hover:scale-[1.02]">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-cyan-300 text-sm">Esports Tactician</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-200">INTUITION</span>
+          </div>
+          <p class="text-xs text-slate-300">High critical intuition, energy surge & Karma Burst.</p>
+        </button>
+        <button data-class="guardian" class="class-card p-3.5 rounded-xl glass-panel border-2 border-transparent hover:border-emerald-400/60 text-left transition hover:scale-[1.02]">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-emerald-300 text-sm">Karma Guardian</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200">HP/DEF</span>
+          </div>
+          <p class="text-xs text-slate-300">Unbreakable humility shield, high HP & parry power.</p>
+        </button>
+      </div>
+
+      <button id="play-btn" class="btn-gold font-epic font-black text-lg sm:text-xl px-10 py-3.5 rounded-2xl tracking-widest uppercase">
+        PLAY GAME
+      </button>
+      <p class="text-[11px] text-slate-400 mt-4">WASD/Arrows: Move • Drag Mouse: Camera • J/Click: Attack • K: Karma Burst • L: Parry • V: 1st/3rd View</p>
+    </div>
+
+    <div class="text-xs text-slate-400 text-center">
+      Story by <span class="text-amber-300 font-semibold">Paramonthia Vergara</span> • Procedural Web Audio + AI Voice Synthesis
+    </div>
+  </div>
+
+  <!-- ==================== IN-GAME HUD ==================== -->
+  <div id="hud" class="fixed inset-0 z-20 pointer-events-none hidden">
+    <!-- Top Left: Player Status -->
+    <div class="absolute top-3 left-3 sm:top-4 sm:left-4 w-64 sm:w-72 glass-panel rounded-2xl p-3 pointer-events-auto">
+      <div class="flex items-center justify-between mb-1.5">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="hud-level" class="px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 font-black text-xs">LV 1</span>
+            <span class="font-epic font-bold text-sm text-amber-200 tracking-wide">LUCIFIA</span>
+          </div>
+          <div id="hud-class" class="text-[10px] uppercase tracking-widest text-cyan-300 font-semibold mt-0.5">Olympic Striker</div>
+        </div>
+        <div class="text-right">
+          <div id="hud-combo" class="text-xs font-black text-amber-400 hidden">0 HIT</div>
+          <div id="hud-sp" class="text-[10px] text-emerald-300 font-semibold">SP: 0</div>
+        </div>
+      </div>
+      <!-- HP Bar -->
+      <div class="mb-1.5">
+        <div class="flex justify-between text-[10px] font-semibold text-slate-300 mb-0.5">
+          <span>HP</span><span id="hud-hp-text">120 / 120</span>
+        </div>
+        <div class="h-2.5 w-full bg-slate-900/90 rounded-full overflow-hidden border border-slate-700/80">
+          <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-150" style="width:100%"></div>
+        </div>
+      </div>
+      <!-- Energy Bar -->
+      <div class="mb-1.5">
+        <div class="flex justify-between text-[10px] font-semibold text-slate-300 mb-0.5">
+          <span>KARMA ENERGY</span><span id="hud-en-text">100 / 100</span>
+        </div>
+        <div class="h-2 w-full bg-slate-900/90 rounded-full overflow-hidden border border-slate-700/80">
+          <div id="hud-en-bar" class="h-full bg-gradient-to-r from-cyan-500 to-blue-400 transition-all duration-150" style="width:100%"></div>
+        </div>
+      </div>
+      <!-- XP Bar -->
+      <div>
+        <div class="flex justify-between text-[10px] font-semibold text-slate-400 mb-0.5">
+          <span>XP</span><span id="hud-xp-text">0 / 100</span>
+        </div>
+        <div class="h-1.5 w-full bg-slate-900/90 rounded-full overflow-hidden">
+          <div id="hud-xp-bar" class="h-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all duration-200" style="width:0%"></div>
+        </div>
+      </div>
+      <!-- Virtues Mini-Stats -->
+      <div class="grid grid-cols-4 gap-1 mt-2 pt-2 border-t border-slate-700/60 text-center text-[9px] text-slate-300">
+        <div><div class="text-amber-300 font-bold" id="stat-hum">10</div>HUM</div>
+        <div><div class="text-cyan-300 font-bold" id="stat-sen">10</div>SEN</div>
+        <div><div class="text-emerald-300 font-bold" id="stat-fai">10</div>FAI</div>
+        <div><div class="text-purple-300 font-bold" id="stat-int">10</div>INT</div>
+      </div>
+    </div>
+
+    <!-- Top Center: Boss HP Bar -->
+    <div id="boss-hud" class="absolute top-3 left-1/2 -translate-x-1/2 w-[min(90vw,420px)] glass-panel rounded-xl px-4 py-2 hidden border border-rose-500/50">
+      <div class="flex items-center justify-between text-xs mb-1">
+        <span class="font-epic font-bold text-rose-300 tracking-wider">THE DOUBT SOVEREIGN</span>
+        <span id="boss-hp-text" class="text-rose-200 font-semibold">450 / 450</span>
+      </div>
+      <div class="h-2.5 w-full bg-slate-950 rounded-full overflow-hidden border border-rose-500/40">
+        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-purple-600 via-rose-500 to-amber-400 transition-all duration-150" style="width:100%"></div>
+      </div>
+    </div>
+
+    <!-- Top Right: Mini-map + Quick Menu -->
+    <div class="absolute top-3 right-3 sm:top-4 sm:right-4 flex flex-col items-end gap-2 pointer-events-auto">
+      <div class="glass-cyan rounded-2xl p-2 flex flex-col items-center">
+        <canvas id="minimap" width="120" height="120" class="rounded-xl bg-slate-950/90 border border-cyan-500/30"></canvas>
+        <div class="text-[9px] text-cyan-200/80 mt-1 tracking-wider uppercase font-semibold">Arena Radar</div>
+      </div>
+      <div class="flex flex-wrap justify-end gap-1.5 max-w-[230px]">
+        <button id="btn-story" class="px-2.5 py-1.5 rounded-lg glass-panel text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25">Story</button>
+        <button id="btn-inv" class="px-2.5 py-1.5 rounded-lg glass-panel text-[11px] font-semibold text-slate-200 hover:bg-slate-600/40">Items</button>
+        <button id="btn-skills" class="px-2.5 py-1.5 rounded-lg glass-panel text-[11px] font-semibold text-emerald-200 hover:bg-emerald-500/25">Skills</button>
+        <button id="btn-rig" class="px-2.5 py-1.5 rounded-lg glass-cyan text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/25">Rig 8</button>
+        <button id="btn-cam" class="px-2.5 py-1.5 rounded-lg glass-panel text-[11px] font-semibold text-purple-200 hover:bg-purple-500/25">3rd View</button>
+        <button id="btn-audio" class="px-2.5 py-1.5 rounded-lg glass-panel text-[11px] font-semibold text-amber-300 hover:bg-amber-500/25">Audio ON</button>
+      </div>
+    </div>
+
+    <!-- Left Mid: Quest Tracker -->
+    <div class="absolute bottom-24 sm:bottom-20 left-3 sm:left-4 w-60 sm:w-64 glass-panel rounded-xl p-3 pointer-events-auto">
+      <div class="text-[10px] font-bold uppercase tracking-widest text-amber-400 mb-1.5">Active Quests</div>
+      <div id="quest-list" class="space-y-1.5 text-xs text-slate-200"></div>
+    </div>
+
+    <!-- Bottom Center: Dialogue Box -->
+    <div id="dialogue-box" class="absolute bottom-20 left-1/2 -translate-x-1/2 w-[min(92vw,600px)] glass-panel rounded-2xl p-4 hidden pointer-events-auto border border-amber-400/50">
+      <div class="flex items-center justify-between mb-1">
+        <span id="dlg-speaker" class="font-epic font-bold text-amber-300 text-sm tracking-wider">LUZVIMINDA VICTORIA</span>
+        <button id="dlg-close" class="text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Close</button>
+      </div>
+      <p id="dlg-text" class="text-xs sm:text-sm text-slate-100 leading-relaxed"></p>
+    </div>
+
+    <!-- Bottom Right: Action Buttons (Great for Mouse & Touch) -->
+    <div class="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 flex items-center gap-2 pointer-events-auto">
+      <button id="act-interact" class="w-12 h-12 rounded-xl glass-panel text-amber-300 font-bold text-xs flex flex-col items-center justify-center active:scale-95">
+        <span>E</span><span class="text-[8px] font-normal">TALK</span>
+      </button>
+      <button id="act-parry" class="w-12 h-12 rounded-xl glass-cyan text-cyan-300 font-bold text-xs flex flex-col items-center justify-center active:scale-95">
+        <span>L</span><span class="text-[8px] font-normal">PARRY</span>
+      </button>
+      <button id="act-burst" class="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white font-black text-xs shadow-lg shadow-cyan-500/40 flex flex-col items-center justify-center active:scale-95 border border-cyan-300/60">
+        <span>K</span><span class="text-[8px] font-semibold">BURST</span>
+      </button>
+      <button id="act-attack" class="w-16 h-16 rounded-full btn-gold font-black text-xs flex flex-col items-center justify-center active:scale-95">
+        <span>J</span><span class="text-[9px] font-bold">STRIKE</span>
+      </button>
+    </div>
+
+    <!-- Bottom Left Control Hint -->
+    <div class="hidden sm:block absolute bottom-4 left-4 text-[11px] text-slate-300/80 glass-panel px-3 py-1.5 rounded-lg">
+      WASD Move • Drag Mouse Orbit • Space Jump • J Attack • K Burst • L Parry • E Talk • V Camera
+    </div>
+  </div>
+
+  <!-- ==================== FULL STORY & CODEX MODAL ==================== -->
+  <div id="modal-story" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="glass-panel rounded-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden border border-amber-400/50">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-amber-500/25">
+        <div>
+          <h2 class="font-epic text-lg sm:text-xl font-bold text-amber-300">STORY CODEX • CHAPTER 43</h2>
+          <p class="text-xs text-slate-300">Lucifia the loser — By Paramonthia Vergara</p>
+        </div>
+        <button data-close="modal-story" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">Close</button>
+      </div>
+      <div class="p-5 overflow-y-auto custom-scroll story-text text-sm leading-7 text-slate-100 space-y-4">
+        <div class="text-amber-300 font-epic text-center border-b border-slate-700/70 pb-3">
+          <div>April 3 2017</div>
+          <div class="text-lg font-bold">Chapter 43</div>
+          <div class="text-xl font-black">Lucifia the loser</div>
+          <div class="text-xs text-slate-300 mt-1">By Paramonthia Vergara</div>
+        </div>
+        <p>Once upon a time there lived a girl named Lucifia, she doubtfully plays the lot of journey that she make her future passed, then it just only broken for awhile. she blame and accused herself in a moment. In the games she wanted too. She misplaced in the game in sports and in even games in computer. But didn't allow herself the future lost in trying her best she could do but not. She's full of pride, insensitiveness despite more games she learned. Is not interested and concerned for her just to become popular. But somehow she's immature that's the consequence of becoming "Lucifia the loser" in the game. Then the second day there's the Goddess of Games named Luzviminda Victor she's the Goddess for all losers. Despite when she saw Lucifia an introvert girl hurts herself in depression in fact she's the loser in every despite games. Luzviminda Victor change her name as Luzviminda Victoria. She is also the god of karmas where the losers but on last thing becoming victory. She confronted it to Lucifia the loser" Then Luzviminda Victoria said to her, Why are your so, pride, insensitiveness and doubtful in just controversies for disqualified just games. Don't you ever think being wise player all sports and even computer games you may won. Just be sensitive and believe to yourself that you can win the game.</p>
+        <p>Lucifia answered, despite so much league and battles that I've experienced I realized I'm not deserving no fames and worth to be in my destitute. Luzviminda Victoria said to Lucifia,. Its because you didn't have pledge and courage so you may still lose hope so your "Lucifia the loser" in that game. You should only recognized to yourself that you can handled your victory turn off your pride and insensitive doubt. Don't be ashamed to lose your melancholic and unstabilized opportunity, You your intuition also must improve to manipulate your honor. That you love games in every battle. Being intuition means to consider yourself in playing games in society you can do it to become extrovert and not introvert as well. As to be understand already by Lucifia. She agree to Luzviminda's challenge "Lucifia the loser" said ok I agree if that's your choice I agree also for your game of life in avoiding the breaking future. Luzviminda Victoria said, Well it's good so the next step you do is you must be proud for yourself that you can do and believe you win in other games so that's all bye. When Luzviminda Victoria the Goddess for losers and Victoria left, Then Lucifia must join and remove first in being rude of insensitive depressions and pride. So she can won the game. When the game started in the battle of Olympics and even Computer games. Lucifia trust herself and believe to win then on the last positive karma, just said when Luzviminda Victoria left her "Lucifia the loser is not the loser but be "Lucifia the winner because she believe she can win in battle games for Olympic and Computer games. By the use of humble, sensitive and faith.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RIG INSPECTOR MODAL (8 ANATOMICAL LAYERS) ==================== -->
+  <div id="modal-rig" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="glass-cyan rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden border border-cyan-400/50">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-cyan-500/30">
+        <div>
+          <h2 class="font-epic text-lg font-bold text-cyan-300">HUMANOID RIG INSPECTOR</h2>
+          <p class="text-xs text-slate-300">Click any anatomical layer to highlight it live on Lucifia & The Doubt Sovereign</p>
+        </div>
+        <button data-close="modal-rig" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">Close</button>
+      </div>
+      <div id="rig-list" class="p-4 overflow-y-auto custom-scroll space-y-2.5 text-xs"></div>
+      <div class="px-5 py-2.5 border-t border-cyan-500/20 flex justify-between items-center bg-slate-950/50">
+        <span class="text-[11px] text-cyan-200/80">Real-time procedural FK/IK & jaw lip-sync active</span>
+        <button id="rig-clear-btn" class="px-3 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 font-semibold text-xs">Clear Highlight</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== INVENTORY & EQUIPMENT MODAL ==================== -->
+  <div id="modal-inv" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="glass-panel rounded-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-amber-500/25">
+        <h2 class="font-epic text-lg font-bold text-amber-300">INVENTORY & EQUIPMENT</h2>
+        <button data-close="modal-inv" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">Close</button>
+      </div>
+      <div id="inv-list" class="p-4 overflow-y-auto custom-scroll space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SKILL TREE MODAL ==================== -->
+  <div id="modal-skills" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+    <div class="glass-panel rounded-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden border border-emerald-400/40">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-emerald-500/25">
+        <div>
+          <h2 class="font-epic text-lg font-bold text-emerald-300">KARMA SKILL TREE</h2>
+          <p class="text-xs text-slate-300">Available Skill Points: <span id="skill-points-ui" class="font-bold text-amber-300">0</span></p>
+        </div>
+        <button data-close="modal-skills" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200">Close</button>
+      </div>
+      <div id="skill-list" class="p-4 overflow-y-auto custom-scroll space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- ==================== VICTORY / DEFEAT OVERLAY ==================== -->
+  <div id="modal-end" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl p-8 max-w-md w-full text-center border-2 border-amber-400/60">
+      <h2 id="end-title" class="font-epic text-3xl font-black text-amber-300 mb-2">VICTORY!</h2>
+      <p id="end-sub" class="text-sm text-slate-200 mb-6 leading-relaxed"></p>
+      <button onclick="location.reload()" class="btn-gold font-epic font-bold px-8 py-3 rounded-xl tracking-widest uppercase">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    /* =========================================================================
+       1. SAFE AUDIO ENGINE (Web Audio API + Web Speech API - Zero External URLs)
+    ========================================================================= */
+    const AudioEngine = {
+      ctx: null,
+      enabled: true,
+      musicTimer: null,
+      droneOsc: null,
+      droneGain: null,
+      stepIdx: 0,
+      init() {
+        try {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+          this.startMusic();
+        } catch (e) {}
+      },
+      toggle() {
+        this.enabled = !this.enabled;
+        if (!this.enabled && window.speechSynthesis) {
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+        return this.enabled;
+      },
+      playTone(freq, dur, type = 'sine', vol = 0.08, slide = 0) {
+        if (!this.enabled || !this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          if (slide !== 0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), this.ctx.currentTime + dur);
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + dur);
+        } catch (e) {}
+      },
+      playFootstep() { this.playTone(95 + Math.random() * 25, 0.055, 'triangle', 0.035, -45); },
+      playSlash() { this.playTone(420, 0.14, 'sawtooth', 0.06, -280); },
+      playHit() { this.playTone(150, 0.12, 'square', 0.09, -90); },
+      playParry() { this.playTone(760, 0.22, 'triangle', 0.1, 220); },
+      playBurst() {
+        this.playTone(220, 0.45, 'sawtooth', 0.09, -120);
+        this.playTone(523.25, 0.4, 'sine', 0.08, 260);
+      },
+      playOrb() {
+        this.playTone(587.33, 0.15, 'sine', 0.08);
+        setTimeout(() => this.playTone(880, 0.22, 'sine', 0.08), 90);
+      },
+      playLevelUp() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => setTimeout(() => this.playTone(n, 0.28, 'triangle', 0.09), i * 95));
+      },
+      playClick() { this.playTone(620, 0.05, 'sine', 0.04); },
+      startMusic() {
+        if (this.musicTimer) return;
+        const chords = [
+          [146.83, 220.00, 293.66], // Dm
+          [116.54, 174.61, 233.08], // Bb
+          [130.81, 196.00, 261.63], // C
+          [110.00, 164.81, 220.00]  // Am
+        ];
+        this.musicTimer = setInterval(() => {
+          if (!this.enabled || !this.ctx || !gameStarted) return;
+          const chord = chords[this.stepIdx % chords.length];
+          this.stepIdx++;
+          chord.forEach((f, idx) => this.playTone(f, 1.5, idx === 0 ? 'triangle' : 'sine', 0.018));
+        }, 1700);
+      },
+      speak(text, role = 'lucifia') {
+        if (!this.enabled || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          const voices = window.speechSynthesis.getVoices() || [];
+          let chosen = null;
+          if (role === 'boss') {
+            utter.pitch = 0.35;
+            utter.rate = 0.72;
+            utter.volume = 1.0;
+            chosen = voices.find(v => /en-GB|en-US|male|david|mark/i.test(v.name + v.lang)) || voices[0];
+            // Subtle Dr. Doom robotic harmonic drone
+            this.playTone(58, 2.2, 'sawtooth', 0.035);
+            this.playTone(116, 2.0, 'square', 0.015);
+          } else if (role === 'goddess') {
+            utter.pitch = 1.18;
+            utter.rate = 0.92;
+            chosen = voices.find(v => /fil|en-PH|en-SG|en-IN|ja|zh|ko|female|zira|aria/i.test(v.name + v.lang)) || voices[0];
+          } else {
+            utter.pitch = 1.08;
+            utter.rate = 1.0;
+            chosen = voices.find(v => /fil|en-PH|en-SG|en-IN|ja|zh|female/i.test(v.name + v.lang)) || voices[0];
+          }
+          if (chosen) utter.voice = chosen;
+          activeSpeakerRole = role;
+          utter.onend = () => { activeSpeakerRole = null; };
+          utter.onerror = () => { activeSpeakerRole = null; };
+          window.speechSynthesis.speak(utter);
+        } catch (e) {}
+      }
+    };
+
+    /* =========================================================================
+       2. ANATOMICAL RIG METADATA (8 Layers - Tagalog & English)
+    ========================================================================= */
+    const RIG_LAYERS = [
+      { key: 'head', title: '1. Head, Cranium & Facial Rig (Head, Jaw, LeftEye, RightEye)', desc: 'May hiwalay na Jaw bone para sa lip-sync/emosyon, tracking/blinking eyes, at warm Subsurface Scattering (SSS) tint sa ilong at tenga para tumagos ang ilaw sa balat.' },
+      { key: 'neck', title: '2. Neck & Clavicles (Neck, LeftShoulder, RightShoulder)', desc: 'Gumagamit ng Clavicle Auto-Lift para natural na umaangat ang balikat kapag itinaas ang braso sa pag-atake o pag-cast.' },
+      { key: 'thorax', title: '3. Thorax, Ribcage & Abdomen (Chest, UpperChest, Spine)', desc: 'Hati ang bend at twist sa tatlong spine segments para natural ang paghinga (breathing idle) at pag-lean kapag tumatakbo.' },
+      { key: 'hips', title: '4. Pelvis / Hips (Hips)', desc: 'Ang pinaka-root bone ng Unity/Three.js Humanoid Avatar kung saan nakakabit ang Center of Mass at Root Motion bounce.' },
+      { key: 'arms', title: '5. Arms + Twist Bones (UpperArm, LowerArm + Twist Bones)', desc: 'May dual-segment UpperArmTwist at ForearmTwist kaya hindi nagmumukhang "candy wrapper" ang braso kapag umiikot ang pulso.' },
+      { key: 'hands', title: '6. Hands & 15 Phalanges (Hand + 3 bones bawat daliri)', desc: 'Articulated finger segments na nakahawak nang maayos sa Karma Blade / Energy Racket at interaksyon sa arena.' },
+      { key: 'legs', title: '7. Thighs, Knees & Shins (UpperLeg, LowerLeg + Knee Limits)', desc: 'May clamped hinge joint limits para hindi bumaliktad ang tuhod sa pagtalon at mabilis na stride.' },
+      { key: 'feet', title: '8. Ankles, Feet & Toes (Foot, Toes)', desc: 'Gumagamit ng grounded Foot IK height alignment para lumapat ang paa sa sahig at mag-trigger ng synchronized footsteps SFX.' }
+    ];
+
+    /* =========================================================================
+       3. THREE.JS SCENE & TWILIGHT OLYMPIC + CYBER-ESPORTS ARENA
+    ========================================================================= */
+    const canvas = document.getElementById('game-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#090d1a');
+    scene.fog = new THREE.FogExp2('#0b1024', 0.014);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 250);
+
+    // Lighting
+    scene.add(new THREE.AmbientLight('#8aa2d6', 0.55));
+    const hemi = new THREE.HemisphereLight('#ffd580', '#132040', 0.65);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight('#ffefc2', 1.35);
+    sun.position.set(18, 32, 16);
+    sun.castShadow = true;
+    sun.shadow.mapSize.width = 1024;
+    sun.shadow.mapSize.height = 1024;
+    scene.add(sun);
+    const cyanSpot = new THREE.PointLight('#22d3ee', 2.2, 55);
+    cyanSpot.position.set(-18, 14, -14);
+    scene.add(cyanSpot);
+    const goldSpot = new THREE.PointLight('#fbbf24', 2.0, 55);
+    goldSpot.position.set(18, 14, 14);
+    scene.add(goldSpot);
+
+    // Arena Floor & Olympic Running Track Rings
+    const ARENA_RADIUS = 32;
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(ARENA_RADIUS + 4, ARENA_RADIUS + 5, 1, 64),
+      new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.35, metalness: 0.55 })
+    );
+    floor.position.y = -0.5;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Inner reflective esports emblem ring
+    const centerDisc = new THREE.Mesh(
+      new THREE.RingGeometry(0.1, 9.5, 48),
+      new THREE.MeshStandardMaterial({ color: '#0f1e36', roughness: 0.2, metalness: 0.85, emissive: '#083344', emissiveIntensity: 0.45 })
+    );
+    centerDisc.rotation.x = -Math.PI / 2;
+    centerDisc.position.y = 0.02;
+    scene.add(centerDisc);
+
+    // Olympic Track Rings
+    [10, 14, 18, 22].forEach((r, i) => {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(r, r + 0.32, 64),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#f59e0b' : '#22d3ee', side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.03;
+      scene.add(ring);
+    });
+
+    // Stadium Outer Wall & Floating Golden Karma Pillars
+    const pillars = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const x = Math.cos(a) * (ARENA_RADIUS - 1.5);
+      const z = Math.sin(a) * (ARENA_RADIUS - 1.5);
+      const p = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 9 + (i % 3) * 2.5, 1.4),
+        new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.7, roughness: 0.3, emissive: i % 2 === 0 ? '#f59e0b' : '#06b6d4', emissiveIntensity: 0.22 })
+      );
+      p.position.set(x, 4.5, z);
+      p.castShadow = true;
+      scene.add(p);
+      pillars.push(p);
+
+      // Glowing cap crystal
+      const cap = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.95),
+        new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? '#fbbf24' : '#22d3ee', emissive: i % 2 === 0 ? '#f59e0b' : '#06b6d4', emissiveIntensity: 0.9 })
+      );
+      cap.position.set(x, 11.5 + (i % 3) * 2, z);
+      scene.add(cap);
+      pillars.push(cap);
+    }
+
+    // Overhead Cyber-Esports Halo Ring
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(ARENA_RADIUS - 2, 0.45, 12, 64),
+      new THREE.MeshBasicMaterial({ color: '#22d3ee' })
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 18;
+    scene.add(halo);
+
+    // Ambient Karma Particles
+    const pCount = 260;
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 4 + Math.random() * 28;
+      pPos[i * 3] = Math.cos(ang) * rad;
+      pPos[i * 3 + 1] = 0.8 + Math.random() * 18;
+      pPos[i * 3 + 2] = Math.sin(ang) * rad;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: '#fde68a', size: 0.25, transparent: true, opacity: 0.85 }));
+    scene.add(particles);
+
+    /* =========================================================================
+       4. ARTICULATED 8-LAYER HUMANOID RIG BUILDER
+    ========================================================================= */
+    function createHumanoidRig(opts = {}) {
+      const scale = opts.scale || 1;
+      const skinColor = opts.skinColor || '#f2cbb0';
+      const armorColor = opts.armorColor || '#1e293b';
+      const accentColor = opts.accentColor || '#fbbf24';
+      const sssColor = opts.sssColor || '#ff7b6b';
+      const hasWeapon = opts.hasWeapon !== false;
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.55, metalness: 0.08 });
+      const sssMat = new THREE.MeshStandardMaterial({ color: skinColor, emissive: sssColor, emissiveIntensity: 0.35, roughness: 0.5 });
+      const armorMat = new THREE.MeshStandardMaterial({ color: armorColor, roughness: 0.3, metalness: 0.72 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: accentColor, emissive: accentColor, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.8 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: opts.eyeColor || '#22d3ee' });
+
+      const root = new THREE.Group();
+      root.scale.setScalar(scale);
+
+      // Registry of bone groups for Rig Inspector highlighting
+      const groups = { head: [], neck: [], thorax: [], hips: [], arms: [], hands: [], legs: [], feet: [] };
+      const tag = (mesh, key) => { groups[key].push(mesh); mesh.castShadow = true; return mesh; };
+
+      // 4. Pelvis / Hips (Root bone)
+      const hips = new THREE.Group();
+      hips.position.y = 0.96;
+      root.add(hips);
+      const pelvisMesh = tag(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.24), armorMat), 'hips');
+      hips.add(pelvisMesh);
+
+      // 3. Thorax, Ribcage & Abdomen (3 Spine Segments)
+      const spine = new THREE.Group();
+      spine.position.y = 0.12;
+      hips.add(spine);
+      spine.add(tag(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.21), armorMat), 'thorax'));
+
+      const chest = new THREE.Group();
+      chest.position.y = 0.19;
+      spine.add(chest);
+      chest.add(tag(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.24), armorMat), 'thorax'));
+
+      const upperChest = new THREE.Group();
+      upperChest.position.y = 0.2;
+      chest.add(upperChest);
+      upperChest.add(tag(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.2, 0.26), accentMat), 'thorax'));
+
+      // 2. Neck & Clavicles
+      const neck = new THREE.Group();
+      neck.position.y = 0.14;
+      upperChest.add(neck);
+      neck.add(tag(new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.14, 12), skinMat), 'neck'));
+
+      const leftShoulder = new THREE.Group();
+      leftShoulder.position.set(-0.26, 0.08, 0);
+      upperChest.add(leftShoulder);
+      leftShoulder.add(tag(new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 12), accentMat), 'neck'));
+
+      const rightShoulder = new THREE.Group();
+      rightShoulder.position.set(0.26, 0.08, 0);
+      upperChest.add(rightShoulder);
+      rightShoulder.add(tag(new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 12), accentMat), 'neck'));
+
+      // 1. Head, Cranium & Facial Rig
+      const head = new THREE.Group();
+      head.position.y = 0.18;
+      neck.add(head);
+      head.add(tag(new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 18), skinMat), 'head'));
+      // Hair / Crown helm
+      const crown = tag(new THREE.Mesh(new THREE.SphereGeometry(0.175, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), opts.isBoss ? armorMat : accentMat), 'head');
+      crown.position.y = 0.025;
+      head.add(crown);
+      // Nose & Ears with Subsurface Scattering (SSS) tint
+      const nose = tag(new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.06, 6), sssMat), 'head');
+      nose.rotation.x = Math.PI / 2;
+      nose.position.set(0, -0.01, 0.165);
+      head.add(nose);
+      const earL = tag(new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), sssMat), 'head');
+      earL.position.set(-0.165, 0, 0);
+      head.add(earL);
+      const earR = tag(new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), sssMat), 'head');
+      earR.position.set(0.165, 0, 0);
+      head.add(earR);
+      // Eyes
+      const leftEye = tag(new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), eyeMat), 'head');
+      leftEye.position.set(-0.06, 0.025, 0.142);
+      head.add(leftEye);
+      const rightEye = tag(new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), eyeMat), 'head');
+      rightEye.position.set(0.06, 0.025, 0.142);
+      head.add(rightEye);
+      // Separate Jaw bone for lip-sync
+      const jaw = new THREE.Group();
+      jaw.position.set(0, -0.08, 0.08);
+      head.add(jaw);
+      jaw.add(tag(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.055, 0.12), opts.isBoss ? armorMat : skinMat), 'head'));
+
+      // 5 & 6. Arms + Twist Bones + Hands & Phalanges
+      function buildArm(side) {
+        const shoulder = side < 0 ? leftShoulder : rightShoulder;
+        const upperArm = new THREE.Group();
+        upperArm.position.set(side * 0.07, -0.02, 0);
+        shoulder.add(upperArm);
+        upperArm.add(tag(new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.054, 0.28, 10), armorMat), 'arms'));
+        const upperArmTwist = new THREE.Group();
+        upperArmTwist.position.y = -0.14;
+        upperArm.add(upperArmTwist);
+        upperArmTwist.add(tag(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.14, 10), accentMat), 'arms'));
+
+        const lowerArm = new THREE.Group();
+        lowerArm.position.y = -0.14;
+        upperArmTwist.add(lowerArm);
+        lowerArm.add(tag(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.26, 10), skinMat), 'arms'));
+        const forearmTwist = new THREE.Group();
+        forearmTwist.position.y = -0.13;
+        lowerArm.add(forearmTwist);
+
+        // Hand & articulated finger phalanges
+        const hand = new THREE.Group();
+        hand.position.y = -0.12;
+        forearmTwist.add(hand);
+        hand.add(tag(new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.09, 0.04), skinMat), 'hands'));
+        for (let f = -1.5; f <= 1.5; f += 1) {
+          const finger = new THREE.Group();
+          finger.position.set(f * 0.019, -0.055, 0.01);
+          hand.add(finger);
+          finger.add(tag(new THREE.Mesh(new THREE.BoxGeometry(0.013, 0.055, 0.013), skinMat), 'hands'));
+        }
+        return { upperArm, upperArmTwist, lowerArm, forearmTwist, hand };
+      }
+      const leftArm = buildArm(-1);
+      const rightArm = buildArm(1);
+
+      // Weapon in right hand (Karma Blade / Sovereign Greatsword)
+      let weapon = null;
+      if (hasWeapon) {
+        weapon = new THREE.Group();
+        weapon.position.set(0, -0.06, 0.04);
+        weapon.rotation.x = Math.PI / 2;
+        const blade = new THREE.Mesh(
+          new THREE.BoxGeometry(0.05, opts.isBoss ? 1.55 : 1.05, 0.018),
+          new THREE.MeshStandardMaterial({ color: accentColor, emissive: accentColor, emissiveIntensity: 0.9, metalness: 0.9, roughness: 0.1 })
+        );
+        blade.position.y = opts.isBoss ? 0.8 : 0.55;
+        weapon.add(blade);
+        rightArm.hand.add(weapon);
+      }
+
+      // 7 & 8. Thighs, Knees, Shins, Ankles, Feet & Toes
+      function buildLeg(side) {
+        const upperLeg = new THREE.Group();
+        upperLeg.position.set(side * 0.13, -0.08, 0);
+        hips.add(upperLeg);
+        upperLeg.add(tag(new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.066, 0.42, 10), armorMat), 'legs'));
+        upperLeg.children[0].position.y = -0.21;
+
+        const lowerLeg = new THREE.Group();
+        lowerLeg.position.y = -0.42;
+        upperLeg.add(lowerLeg);
+        lowerLeg.add(tag(new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.05, 0.4, 10), accentMat), 'legs'));
+        lowerLeg.children[0].position.y = -0.2;
+
+        const foot = new THREE.Group();
+        foot.position.set(0, -0.41, 0.05);
+        lowerLeg.add(foot);
+        foot.add(tag(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.075, 0.2), armorMat), 'feet'));
+        const toes = new THREE.Group();
+        toes.position.set(0, -0.01, 0.11);
+        foot.add(toes);
+        toes.add(tag(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.07), accentMat), 'feet'));
+        return { upperLeg, lowerLeg, foot, toes };
+      }
+      const leftLeg = buildLeg(-1);
+      const rightLeg = buildLeg(1);
+
+      scene.add(root);
+      return {
+        root, hips, spine, chest, upperChest, neck, leftShoulder, rightShoulder,
+        head, jaw, leftEye, rightEye, leftArm, rightArm, leftLeg, rightLeg, weapon,
+        groups, phase: Math.random() * 6, lastStep: 0, attackTimer: 0, blinkTimer: 2 + Math.random() * 3
+      };
+    }
+
+    function animateRig(rig, speed, dt, isSpeaking = false, isParrying = false) {
+      rig.phase += dt * (speed > 0.2 ? 9.5 : 2.1);
+      const t = rig.phase;
+      const moveAmt = Math.min(1, speed / 7.5);
+
+      // 3. Breathing idle & forward lean across 3 spine segments
+      rig.spine.rotation.x = 0.08 * moveAmt + Math.sin(t * 0.7) * 0.025;
+      rig.chest.rotation.x = Math.sin(t * 0.7 + 0.5) * 0.03;
+      rig.upperChest.rotation.x = Math.sin(t * 0.7 + 1.0) * 0.02;
+
+      // 4. Hips Root Motion Bounce
+      rig.hips.position.y = 0.96 + Math.abs(Math.sin(t)) * 0.055 * moveAmt + Math.sin(t * 0.7) * 0.015;
+
+      // 7 & 8. Legs with clamped knee hinge (never bend backward!)
+      const lSwing = Math.sin(t) * 0.65 * moveAmt;
+      const rSwing = -Math.sin(t) * 0.65 * moveAmt;
+      rig.leftLeg.upperLeg.rotation.x = lSwing;
+      rig.rightLeg.upperLeg.rotation.x = rSwing;
+      rig.leftLeg.lowerLeg.rotation.x = Math.max(0, -lSwing * 0.95);
+      rig.rightLeg.lowerLeg.rotation.x = Math.max(0, -rSwing * 0.95);
+      rig.leftLeg.foot.rotation.x = Math.max(-0.25, Math.min(0.35, -lSwing * 0.3));
+      rig.rightLeg.foot.rotation.x = Math.max(-0.25, Math.min(0.35, -rSwing * 0.3));
+
+      // 5. Arms + Twist Bones
+      let rArmX = lSwing * 0.75;
+      if (rig.attackTimer > 0) {
+        rig.attackTimer = Math.max(0, rig.attackTimer - dt);
+        const p = 1 - rig.attackTimer / 0.35;
+        rArmX = -1.7 + Math.sin(p * Math.PI) * 2.4;
+        rig.rightArm.forearmTwist.rotation.y = Math.sin(p * Math.PI) * 0.6;
+      } else if (isParrying) {
+        rArmX = -1.1;
+        rig.rightArm.upperArm.rotation.z = -0.35;
+      } else {
+        rig.rightArm.upperArm.rotation.z = 0;
+        rig.rightArm.forearmTwist.rotation.y = 0;
+      }
+      rig.leftArm.upperArm.rotation.x = rSwing * 0.75;
+      rig.rightArm.upperArm.rotation.x = rArmX;
+
+      // 2. Clavicle Auto-Lift proportional to arm elevation
+      rig.rightShoulder.rotation.z = Math.max(0, -rArmX * 0.18);
+      rig.leftShoulder.rotation.z = Math.max(0, rSwing * 0.12);
+
+      // 1. Facial Lip-Sync & Eye Blink
+      rig.jaw.rotation.x = isSpeaking ? Math.abs(Math.sin(performance.now() * 0.018)) * 0.28 : 0;
+      rig.blinkTimer -= dt;
+      if (rig.blinkTimer <= 0) {
+        rig.leftEye.scale.y = 0.1;
+        rig.rightEye.scale.y = 0.1;
+        if (rig.blinkTimer <= -0.12) rig.blinkTimer = 2.5 + Math.random() * 2.5;
+      } else {
+        rig.leftEye.scale.y = 1;
+        rig.rightEye.scale.y = 1;
+      }
+    }
+
+    /* =========================================================================
+       5. GAME STATE, CHARACTERS, ENEMIES, ORBS & PROGRESSION
+    ========================================================================= */
+    let gameStarted = false;
+    let gameOver = false;
+    let firstPerson = false;
+    let activeSpeakerRole = null;
+    let selectedClass = 'striker';
+
+    const CLASSES = {
+      striker: { name: 'Olympic Striker', hp: 125, atk: 24, def: 6, speed: 9.2, hum: 12, sen: 10, fai: 10, int: 11 },
+      tactician: { name: 'Esports Tactician', hp: 110, atk: 20, def: 5, speed: 8.4, hum: 10, sen: 12, fai: 11, int: 16 },
+      guardian: { name: 'Karma Guardian', hp: 160, atk: 18, def: 12, speed: 7.4, hum: 15, sen: 13, fai: 15, int: 9 }
+    };
+
+    const player = {
+      rig: createHumanoidRig({ scale: 1.05, skinColor: '#f3cfb6', armorColor: '#1e293b', accentColor: '#fbbf24', eyeColor: '#22d3ee' }),
+      pos: new THREE.Vector3(0, 0, 12),
+      velY: 0, yaw: Math.PI, grounded: true,
+      level: 1, xp: 0, xpNext: 100, sp: 0,
+      hp: 125, maxHp: 125, en: 100, maxEn: 100,
+      atk: 24, def: 6, speed: 9.2,
+      hum: 12, sen: 10, fai: 10, int: 11,
+      combo: 0, comboTimer: 0, parrying: false,
+      stepClock: 0, lastFootstep: 0
+    };
+    player.rig.root.position.copy(player.pos);
+
+    // NPC Luzviminda Victoria (Goddess of Games & Karma)
+    const goddess = {
+      rig: createHumanoidRig({ scale: 1.15, skinColor: '#f7dec8', armorColor: '#312e81', accentColor: '#fde047', eyeColor: '#fde047', hasWeapon: false }),
+      pos: new THREE.Vector3(-8, 0, 8),
+      talked: false
+    };
+    goddess.rig.root.position.copy(goddess.pos);
+    const aura = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 1.38, 32),
+      new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide })
+    );
+    aura.rotation.x = -Math.PI / 2;
+    aura.position.y = 0.06;
+    goddess.rig.root.add(aura);
+
+    // Antagonist Boss: The Doubt Sovereign
+    const boss = {
+      rig: createHumanoidRig({ scale: 1.75, skinColor: '#64748b', armorColor: '#0f172a', accentColor: '#e11d48', eyeColor: '#f43f5e', sssColor: '#be123c', isBoss: true }),
+      pos: new THREE.Vector3(0, 0, -14),
+      hp: 450, maxHp: 450, alive: true, cd: 2.0
+    };
+    boss.rig.root.position.copy(boss.pos);
+
+    // Shadow of Pride Minions
+    const minions = [];
+    function spawnMinion(x, z) {
+      const m = {
+        rig: createHumanoidRig({ scale: 0.95, skinColor: '#475569', armorColor: '#1e1b4b', accentColor: '#a855f7', eyeColor: '#c084fc' }),
+        pos: new THREE.Vector3(x, 0, z),
+        hp: 90, maxHp: 90, alive: true, cd: 1.4
+      };
+      m.rig.root.position.copy(m.pos);
+      minions.push(m);
+    }
+    spawnMinion(-10, -5);
+    spawnMinion(10, -5);
+
+    // 3 Golden Karma Orbs (Side Quest)
+    const orbs = [];
+    [[-16, 1.3, 0], [16, 1.3, 0], [0, 1.3, -23]].forEach(([x, y, z]) => {
+      const mesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.62),
+        new THREE.MeshStandardMaterial({ color: '#fde047', emissive: '#f59e0b', emissiveIntensity: 1.0 })
+      );
+      mesh.position.set(x, y, z);
+      scene.add(mesh);
+      orbs.push({ mesh, collected: false });
+    });
+
+    // Inventory & Skill Tree
+    const inventory = [
+      { id: 'crown', name: 'Crown of Humility', desc: '+4 HUM, +2 DEF', equipped: false, apply: () => { player.hum += 4; player.def += 2; } },
+      { id: 'visor', name: 'Esports Neural Visor', desc: '+5 INT, +3 ATK', equipped: false, apply: () => { player.int += 5; player.atk += 3; } },
+      { id: 'blade', name: 'Karma Blade', desc: '+8 ATK', equipped: true, apply: () => {} },
+      { id: 'elixir', name: 'Health Elixir', desc: 'Restore +50 HP (Consumable)', count: 2, use: () => { player.hp = Math.min(player.maxHp, player.hp + 50); spawnFloat('+' + 50 + ' HP', '#4ade80'); } }
+    ];
+
+    const skills = [
+      { id: 'intuition', name: 'Intuition Surge', desc: '+5 INT & +15% Energy Gain', unlocked: false, apply: () => { player.int += 5; } },
+      { id: 'clavicle', name: 'Clavicle Power Strike', desc: '+10 ATK on melee combos', unlocked: false, apply: () => { player.atk += 10; } },
+      { id: 'faith', name: 'Faith Shield', desc: '+30 Max HP & +5 DEF', unlocked: false, apply: () => { player.maxHp += 30; player.hp += 30; player.def += 5; } }
+    ];
+
+    /* =========================================================================
+       6. UI HELPERS, MODALS, TOASTS & MINIMAP
+    ========================================================================= */
+    const toastEl = document.getElementById('toast');
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
+    }
+
+    function spawnFloat(text, color = '#fbbf24') {
+      const div = document.createElement('div');
+      div.className = 'dmg-float text-lg sm:text-xl';
+      div.style.color = color;
+      div.style.left = (window.innerWidth / 2 + (Math.random() - 0.5) * 90) + 'px';
+      div.style.top = (window.innerHeight * 0.42 + (Math.random() - 0.5) * 40) + 'px';
+      div.textContent = text;
+      document.getElementById('fx-layer').appendChild(div);
+      setTimeout(() => div.remove(), 950);
+    }
+
+    function showDialogue(speaker, text, role) {
+      document.getElementById('dlg-speaker').textContent = speaker;
+      document.getElementById('dlg-text').textContent = text;
+      document.getElementById('dialogue-box').classList.remove('hidden');
+      AudioEngine.speak(text, role);
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-level').textContent = 'LV ' + player.level;
+      document.getElementById('hud-class').textContent = CLASSES[selectedClass].name;
+      document.getElementById('hud-sp').textContent = 'SP: ' + player.sp;
+      document.getElementById('hud-hp-text').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+      document.getElementById('hud-hp-bar').style.width = `${Math.max(0, (player.hp / player.maxHp) * 100)}%`;
+      document.getElementById('hud-en-text').textContent = `${Math.floor(player.en)} / ${player.maxEn}`;
+      document.getElementById('hud-en-bar').style.width = `${Math.max(0, (player.en / player.maxEn) * 100)}%`;
+      document.getElementById('hud-xp-text').textContent = `${player.xp} / ${player.xpNext}`;
+      document.getElementById('hud-xp-bar').style.width = `${Math.min(100, (player.xp / player.xpNext) * 100)}%`;
+      document.getElementById('stat-hum').textContent = player.hum;
+      document.getElementById('stat-sen').textContent = player.sen;
+      document.getElementById('stat-fai').textContent = player.fai;
+      document.getElementById('stat-int').textContent = player.int;
+
+      const comboEl = document.getElementById('hud-combo');
+      if (player.combo > 1) {
+        comboEl.textContent = player.combo + ' HIT!';
+        comboEl.classList.remove('hidden');
+      } else comboEl.classList.add('hidden');
+
+      const bossHud = document.getElementById('boss-hud');
+      if (boss.alive && player.pos.distanceTo(boss.pos) < 28) {
+        bossHud.classList.remove('hidden');
+        document.getElementById('boss-hp-text').textContent = `${Math.ceil(boss.hp)} / ${boss.maxHp}`;
+        document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+      } else bossHud.classList.add('hidden');
+
+      // Quests
+      const deadMinions = minions.filter(m => !m.alive).length;
+      const gotOrbs = orbs.filter(o => o.collected).length;
+      document.getElementById('quest-list').innerHTML = `
+        <div class="${goddess.talked ? 'text-emerald-300 line-through' : 'text-amber-100'}">• Speak with Luzviminda Victoria (${goddess.talked ? '1/1' : '0/1'})</div>
+        <div class="${deadMinions >= 2 ? 'text-emerald-300 line-through' : 'text-slate-200'}">• Defeat Shadow of Pride (${deadMinions}/2)</div>
+        <div class="${!boss.alive ? 'text-emerald-300 line-through' : 'text-rose-200'}">• Defeat The Doubt Sovereign (${!boss.alive ? '1/1' : '0/1'})</div>
+        <div class="${gotOrbs >= 3 ? 'text-emerald-300 line-through' : 'text-cyan-200'}">• Side: Collect Karma Orbs (${gotOrbs}/3)</div>
+      `;
+    }
+
+    const mmCtx = document.getElementById('minimap').getContext('2d');
+    function drawMinimap() {
+      mmCtx.clearRect(0, 0, 120, 120);
+      const cx = 60, cy = 60, s = 1.65;
+      mmCtx.strokeStyle = 'rgba(34,211,238,0.4)';
+      mmCtx.beginPath(); mmCtx.arc(cx, cy, ARENA_RADIUS * s, 0, Math.PI * 2); mmCtx.stroke();
+
+      const dot = (x, z, color, r = 3.5) => {
+        mmCtx.fillStyle = color;
+        mmCtx.beginPath(); mmCtx.arc(cx + x * s, cy + z * s, r, 0, Math.PI * 2); mmCtx.fill();
+      };
+      orbs.forEach(o => { if (!o.collected) dot(o.mesh.position.x, o.mesh.position.z, '#fde047', 2.8); });
+      dot(goddess.pos.x, goddess.pos.z, '#fbbf24', 4);
+      minions.forEach(m => { if (m.alive) dot(m.pos.x, m.pos.z, '#c084fc', 3.5); });
+      if (boss.alive) dot(boss.pos.x, boss.pos.z, '#f43f5e', 5.2);
+      dot(player.pos.x, player.pos.z, '#22d3ee', 4.2);
+    }
+
+    /* =========================================================================
+       7. MODAL RENDERERS (Inventory, Skills, Rig Inspector)
+    ========================================================================= */
+    function openModal(id) {
+      AudioEngine.playClick();
+      document.getElementById(id).classList.remove('hidden');
+      document.getElementById(id).classList.add('flex');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      document.getElementById(id).classList.remove('flex');
+    }
+
+    function renderInventory() {
+      const box = document.getElementById('inv-list');
+      box.innerHTML = '';
+      inventory.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-slate-700/70';
+        const btnLabel = item.use ? `Use (${item.count})` : (item.equipped ? 'Equipped' : 'Equip');
+        row.innerHTML = `
+          <div>
+            <div class="font-bold text-sm text-amber-200">${item.name}</div>
+            <div class="text-xs text-slate-400">${item.desc}</div>
+          </div>
+          <button class="px-3 py-1.5 rounded-lg text-xs font-bold ${item.equipped ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500 text-slate-950'}">${btnLabel}</button>
+        `;
+        row.querySelector('button').onclick = () => {
+          if (item.use) {
+            if (item.count > 0) { item.count--; item.use(); AudioEngine.playOrb(); }
+          } else if (!item.equipped) {
+            item.equipped = true; item.apply(); AudioEngine.playLevelUp(); showToast(`Equipped ${item.name}!`);
+          }
+          renderInventory(); updateHUD();
+        };
+        box.appendChild(row);
+      });
+    }
+
+    function renderSkills() {
+      document.getElementById('skill-points-ui').textContent = player.sp;
+      const box = document.getElementById('skill-list');
+      box.innerHTML = '';
+      skills.forEach(sk => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between p-3 rounded-xl bg-slate-900/80 border border-emerald-500/30';
+        row.innerHTML = `
+          <div>
+            <div class="font-bold text-sm text-emerald-300">${sk.name}</div>
+            <div class="text-xs text-slate-400">${sk.desc}</div>
+          </div>
+          <button class="px-3 py-1.5 rounded-lg text-xs font-bold ${sk.unlocked ? 'bg-emerald-500/20 text-emerald-300' : (player.sp > 0 ? 'bg-emerald-500 text-slate-950' : 'bg-slate-700 text-slate-400')}">
+            ${sk.unlocked ? 'Unlocked' : 'Unlock (1 SP)'}
+          </button>
+        `;
+        row.querySelector('button').onclick = () => {
+          if (!sk.unlocked && player.sp > 0) {
+            sk.unlocked = true; player.sp--; sk.apply(); AudioEngine.playLevelUp();
+            showToast(`Unlocked ${sk.name}!`); renderSkills(); updateHUD();
+          }
+        };
+        box.appendChild(row);
+      });
+    }
+
+    function highlightRigLayer(layerKey) {
+      [player.rig, boss.rig, goddess.rig].forEach(rig => {
+        Object.entries(rig.groups).forEach(([k, meshes]) => {
+          meshes.forEach(m => {
+            if (!m.material) return;
+            if (layerKey && k === layerKey) {
+              m.userData.origEmissive = m.userData.origEmissive ?? m.material.emissive.getHex();
+              m.material.emissive.setHex(0x22d3ee);
+              m.material.emissiveIntensity = 1.1;
+            } else if (m.userData.origEmissive !== undefined) {
+              m.material.emissive.setHex(m.userData.origEmissive);
+              m.material.emissiveIntensity = 0.35;
+            }
+          });
+        });
+      });
+    }
+
+    function renderRigInspector() {
+      const box = document.getElementById('rig-list');
+      box.innerHTML = '';
+      RIG_LAYERS.forEach(l => {
+        const card = document.createElement('button');
+        card.className = 'w-full text-left p-3 rounded-xl bg-slate-900/80 border border-cyan-500/25 hover:border-cyan-400 transition';
+        card.innerHTML = `<div class="font-bold text-cyan-300 mb-1">${l.title}</div><div class="text-slate-300 leading-relaxed">${l.desc}</div>`;
+        card.onclick = () => { highlightRigLayer(l.key); showToast('Highlighting: ' + l.key.toUpperCase()); };
+        box.appendChild(card);
+      });
+    }
+    renderRigInspector();
+
+    /* =========================================================================
+       8. COMBAT, XP, LEVEL-UP & CONTROLS
+    ========================================================================= */
+    function gainXP(amount) {
+      player.xp += amount;
+      while (player.xp >= player.xpNext) {
+        player.xp -= player.xpNext;
+        player.level++;
+        player.xpNext = Math.floor(player.xpNext * 1.35);
+        player.sp++;
+        player.maxHp += 15;
+        player.hp = player.maxHp;
+        player.atk += 3;
+        AudioEngine.playLevelUp();
+        spawnFloat(`LEVEL UP! LV ${player.level}`, '#fde047');
+        showToast(`Reached Level ${player.level}! +1 Skill Point`);
+      }
+      updateHUD();
+    }
+
+    function performAttack(isBurst = false) {
+      if (!gameStarted || gameOver) return;
+      if (isBurst) {
+        if (player.en < 30) { showToast('Need 30 Karma Energy!'); return; }
+        player.en -= 30;
+        AudioEngine.playBurst();
+        spawnFloat('KARMA BURST!', '#22d3ee');
+      } else {
+        AudioEngine.playSlash();
+      }
+      player.rig.attackTimer = 0.35;
+      const range = isBurst ? 7.5 : 4.2;
+      const dmg = Math.round((player.atk + Math.random() * 8) * (isBurst ? 1.85 : 1.0));
+      let hitAny = false;
+
+      const tryHit = (target, label, isBoss = false) => {
+        if (!target.alive) return;
+        if (player.pos.distanceTo(target.pos) <= range) {
+          target.hp -= dmg;
+          hitAny = true;
+          AudioEngine.playHit();
+          spawnFloat(`-${dmg}`, isBoss ? '#fb7185' : '#fbbf24');
+          if (target.hp <= 0) {
+            target.hp = 0; target.alive = false;
+            target.rig.root.visible = false;
+            gainXP(isBoss ? 250 : 65);
+            showToast(`Defeated ${label}!`);
+            if (isBoss) {
+              gameOver = true;
+              document.getElementById('end-title').textContent = 'LUCIFIA THE WINNER!';
+              document.getElementById('end-sub').textContent = 'Through humility, sensitivity, and faith, Lucifia overcame The Doubt Sovereign and claimed positive karma in both the Olympic and Esports arenas!';
+              openModal('modal-end');
+              AudioEngine.speak('Lucifia the loser is not the loser, but Lucifia the winner, because she believed she could win!', 'goddess');
+            }
+          }
+        }
+      };
+
+      minions.forEach(m => tryHit(m, 'Shadow of Pride', false));
+      tryHit(boss, 'The Doubt Sovereign', true);
+      if (hitAny) { player.combo++; player.comboTimer = 2.5; }
+      updateHUD();
+    }
+
+    function interactNPC() {
+      if (!gameStarted || gameOver) return;
+      if (player.pos.distanceTo(goddess.pos) < 6.5) {
+        goddess.talked = true;
+        showDialogue('LUZVIMINDA VICTORIA', 'Why are you so doubtful, Lucifia? Turn off your pride and believe in yourself. By humility, sensitivity, and faith, you shall be Lucifia the Winner!', 'goddess');
+        gainXP(40);
+      } else {
+        showToast('Move closer to Luzviminda Victoria (golden aura) to talk.');
+      }
+    }
+
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (!gameStarted) return;
+      if (k === 'j') performAttack(false);
+      if (k === 'k') performAttack(true);
+      if (k === 'e') interactNPC();
+      if (k === 'l') { player.parrying = true; AudioEngine.playParry(); }
+      if (k === 'v') {
+        firstPerson = !firstPerson;
+        document.getElementById('btn-cam').textContent = firstPerson ? '1st View' : '3rd View';
+      }
+      if (k === ' ' && player.grounded) { player.velY = 8.5; player.grounded = false; }
+    });
+    window.addEventListener('keyup', e => {
+      const k = e.key.toLowerCase();
+      keys[k] = false;
+      if (k === 'l') player.parrying = false;
+    });
+
+    // Mouse Drag Orbit Camera
+    let camYaw = 0, camPitch = 0.28, dragging = false, lastX = 0, lastY = 0;
+    canvas.addEventListener('mousedown', e => {
+      if (!gameStarted) return;
+      dragging = true; lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('mousemove', e => {
+      if (!dragging) return;
+      camYaw -= (e.clientX - lastX) * 0.006;
+      camPitch = Math.max(0.05, Math.min(1.05, camPitch + (e.clientY - lastY) * 0.005));
+      lastX = e.clientX; lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => dragging = false);
+
+    // UI Button Wiring
+    document.querySelectorAll('.class-card').forEach(card => {
+      card.onclick = () => {
+        document.querySelectorAll('.class-card').forEach(c => c.classList.remove('border-amber-400'));
+        card.classList.add('border-amber-400');
+        selectedClass = card.dataset.class;
+        AudioEngine.playClick();
+      };
+    });
+
+    document.getElementById('play-btn').onclick = () => {
+      AudioEngine.init();
+      const cls = CLASSES[selectedClass];
+      player.maxHp = cls.hp; player.hp = cls.hp;
+      player.atk = cls.atk; player.def = cls.def; player.speed = cls.speed;
+      player.hum = cls.hum; player.sen = cls.sen; player.fai = cls.fai; player.int = cls.int;
+      gameStarted = true;
+      document.getElementById('title-screen').classList.add('hidden');
+      document.getElementById('hud').classList.remove('hidden');
+      updateHUD();
+      showDialogue('THE DOUBT SOVEREIGN', 'So, Lucifia the loser dares enter my Olympic and Esports arena? Your pride will break your future!', 'boss');
+    };
+
+    document.getElementById('title-story-btn').onclick = () => openModal('modal-story');
+    document.getElementById('title-rig-btn').onclick = () => openModal('modal-rig');
+    document.getElementById('btn-story').onclick = () => openModal('modal-story');
+    document.getElementById('btn-inv').onclick = () => { renderInventory(); openModal('modal-inv'); };
+    document.getElementById('btn-skills').onclick = () => { renderSkills(); openModal('modal-skills'); };
+    document.getElementById('btn-rig').onclick = () => openModal('modal-rig');
+    document.getElementById('rig-clear-btn').onclick = () => highlightRigLayer(null);
+    document.getElementById('btn-cam').onclick = () => {
+      firstPerson = !firstPerson;
+      document.getElementById('btn-cam').textContent = firstPerson ? '1st View' : '3rd View';
+    };
+    document.getElementById('btn-audio').onclick = () => {
+      const on = AudioEngine.toggle();
+      document.getElementById('btn-audio').textContent = on ? 'Audio ON' : 'Audio OFF';
+    };
+    document.getElementById('dlg-close').onclick = () => document.getElementById('dialogue-box').classList.add('hidden');
+    document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closeModal(b.dataset.close));
+
+    document.getElementById('act-attack').onclick = () => performAttack(false);
+    document.getElementById('act-burst').onclick = () => performAttack(true);
+    document.getElementById('act-parry').onclick = () => { player.parrying = !player.parrying; AudioEngine.playParry(); };
+    document.getElementById('act-interact').onclick = () => interactNPC();
+
+    /* =========================================================================
+       9. MAIN GAME LOOP
+    ========================================================================= */
+    let prev = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - prev) / 1000);
+      prev = now;
+
+      // Ambient rotations
+      halo.rotation.z += dt * 0.15;
+      particles.rotation.y += dt * 0.03;
+      orbs.forEach(o => {
+        if (!o.collected) {
+          o.mesh.rotation.y += dt * 1.8;
+          o.mesh.position.y = 1.3 + Math.sin(now * 0.003) * 0.25;
+        }
+      });
+
+      if (!gameStarted) {
+        // Dramatic live 3D title camera orbit
+        const a = now * 0.00025;
+        camera.position.set(Math.sin(a) * 18, 6.5, Math.cos(a) * 18);
+        camera.lookAt(0, 2.2, 0);
+        animateRig(player.rig, 0, dt, false, false);
+        animateRig(boss.rig, 0, dt, false, false);
+        animateRig(goddess.rig, 0, dt, false, false);
+        renderer.render(scene, camera);
+        return;
+      }
+
+      if (!gameOver) {
+        // Player movement
+        let mx = 0, mz = 0;
+        if (keys['w'] || keys['arrowup']) mz -= 1;
+        if (keys['s'] || keys['arrowdown']) mz += 1;
+        if (keys['a'] || keys['arrowleft']) mx -= 1;
+        if (keys['d'] || keys['arrowright']) mx += 1;
+
+        const moving = mx !== 0 || mz !== 0;
+        const speed = moving ? player.speed : 0;
+        if (moving) {
+          const ang = Math.atan2(mx, mz) + camYaw;
+          player.pos.x += Math.sin(ang) * player.speed * dt;
+          player.pos.z += Math.cos(ang) * player.speed * dt;
+          player.yaw = ang;
+          // Arena clamp
+          const r = Math.hypot(player.pos.x, player.pos.z);
+          if (r > ARENA_RADIUS - 2.5) {
+            player.pos.x = (player.pos.x / r) * (ARENA_RADIUS - 2.5);
+            player.pos.z = (player.pos.z / r) * (ARENA_RADIUS - 2.5);
+          }
+          // Synchronized footstep SFX
+          player.stepClock += dt;
+          if (player.grounded && player.stepClock > 0.34) {
+            player.stepClock = 0;
+            AudioEngine.playFootstep();
+          }
+        }
+
+        // Jump & Gravity
+        if (!player.grounded) {
+          player.velY -= 22 * dt;
+          player.pos.y += player.velY * dt;
+          if (player.pos.y <= 0) { player.pos.y = 0; player.velY = 0; player.grounded = true; }
+        }
+
+        player.rig.root.position.copy(player.pos);
+        player.rig.root.rotation.y = player.yaw;
+        player.en = Math.min(player.maxEn, player.en + dt * 9);
+        if (player.comboTimer > 0) {
+          player.comboTimer -= dt;
+          if (player.comboTimer <= 0) player.combo = 0;
+        }
+
+        animateRig(player.rig, speed, dt, activeSpeakerRole === 'lucifia', player.parrying);
+        animateRig(goddess.rig, 0, dt, activeSpeakerRole === 'goddess', false);
+
+        // Collect Karma Orbs
+        orbs.forEach(o => {
+          if (!o.collected && player.pos.distanceTo(o.mesh.position) < 2.2) {
+            o.collected = true; o.mesh.visible = false;
+            AudioEngine.playOrb(); gainXP(50);
+            spawnFloat('KARMA ORB +50 XP', '#fde047');
+          }
+        });
+
+        // AI for Minions & Boss
+        const updateEnemy = (e, dmgAmt, atkDist, speedVal) => {
+          if (!e.alive) return;
+          const d = e.pos.distanceTo(player.pos);
+          if (d < 20 && d > atkDist) {
+            const dir = player.pos.clone().sub(e.pos).normalize();
+            e.pos.x += dir.x * speedVal * dt;
+            e.pos.z += dir.z * speedVal * dt;
+            e.rig.root.position.copy(e.pos);
+            e.rig.root.rotation.y = Math.atan2(dir.x, dir.z);
+            animateRig(e.rig, speedVal, dt, e === boss && activeSpeakerRole === 'boss', false);
+          } else {
+            animateRig(e.rig, 0, dt, e === boss && activeSpeakerRole === 'boss', false);
+          }
+          e.cd -= dt;
+          if (d <= atkDist + 0.6 && e.cd <= 0) {
+            e.cd = e === boss ? 2.1 : 1.7;
+            e.rig.attackTimer = 0.35;
+            const raw = Math.max(2, dmgAmt - player.def);
+            const finalDmg = player.parrying ? Math.floor(raw * 0.25) : raw;
+            player.hp -= finalDmg;
+            if (player.parrying) { AudioEngine.playParry(); spawnFloat(`PARRY -${finalDmg}`, '#22d3ee'); }
+            else { AudioEngine.playHit(); spawnFloat(`-${finalDmg}`, '#f43f5e'); }
+            if (player.hp <= 0) {
+              player.hp = 0; gameOver = true;
+              document.getElementById('end-title').textContent = 'DEFEAT';
+              document.getElementById('end-sub').textContent = 'Do not lose hope. Remember Luzviminda Victoria’s words: rise with humility, sensitivity, and faith!';
+              openModal('modal-end');
+            }
+          }
+        };
+
+        minions.forEach(m => updateEnemy(m, 12, 2.8, 3.3));
+        updateEnemy(boss, 24, 3.8, 2.8);
+
+        // Camera Update (3rd-Person or 1st-Person)
+        if (firstPerson) {
+          camera.position.set(player.pos.x, player.pos.y + 1.65, player.pos.z);
+          camera.lookAt(player.pos.x + Math.sin(player.yaw) * 10, player.pos.y + 1.5, player.pos.z + Math.cos(player.yaw) * 10);
+        } else {
+          const dist = 9.5;
+          camera.position.set(
+            player.pos.x + Math.sin(camYaw) * Math.cos(camPitch) * dist,
+            player.pos.y + 2.4 + Math.sin(camPitch) * dist,
+            player.pos.z + Math.cos(camYaw) * Math.cos(camPitch) * dist
+          );
+          camera.lookAt(player.pos.x, player.pos.y + 1.5, player.pos.z);
+        }
+
+        updateHUD();
+        drawMinimap();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.onload = () => requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
